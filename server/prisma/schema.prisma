@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Server {
+  id              String    @id @default(cuid())
+  name            String
+  ipAddress       String
+  sshPort         Int       @default(22)
+  sshUser         String    @default("root")
+  sshPrivateKey   String
+  deployPath      String    @default("/var/www/projects")
+  isDefault       Boolean   @default(false)
+  lastConnectedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  projects        Project[]
+}
+
+model Project {
+  id               String       @id @default(cuid())
+  name             String
+  slug             String       @unique
+  gitUrl           String
+  branch           String       @default("main")
+  domain           String?
+  buildCommand     String       @default("npm run build")
+  installCommand   String       @default("npm install")
+  startCommand     String       @default("npm start")
+  port             Int?
+  status           String       @default("idle")
+  autoDeploy       Boolean      @default(false)
+  autoRollback     Boolean      @default(true)
+  webhookSecret    String?
+  envVars          String       @default("{}")
+  currentReleaseId String?
+  serverId         String
+  server           Server       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  deployments      Deployment[]
+  releases         Release[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model Deployment {
+  id          String    @id @default(cuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  releaseId   String?
+  release     Release?  @relation(fields: [releaseId], references: [id])
+  status      String    @default("pending")
+  commitHash  String?
+  commitMsg   String?
+  logs        String    @default("")
+  duration    Int?
+  triggeredBy String    @default("manual")
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+}
+
+model Release {
+  id           String       @id @default(cuid())
+  projectId    String
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  path         String
+  commitHash   String?
+  isActive     Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  deployments  Deployment[]
+}
